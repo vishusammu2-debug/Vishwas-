@@ -1,0 +1,210 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.uttaraKannadaDialect is bool &&
+             data.maleVoice is bool &&
+             data.wakePhraseEnabled is bool &&
+             data.premiumStatus in ['FREE', 'PENDING_VERIFICATION'] &&
+             (!('themeAccent' in data) || data.themeAccent in ['ELECTRIC_BLUE', 'ICY_CYAN', 'ROYAL_VIOLET']) &&
+             data.ageConfirmed is bool &&
+             data.guardianConsent is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+             data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 12000 &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             (!('commandAction' in data) || (data.commandAction is string && data.commandAction.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReminder(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.timeLabel is string && data.timeLabel.size() >= 1 && data.timeLabel.size() <= 60 &&
+             data.completed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWalletTransaction(data, userId) {
+      return data.userId == userId &&
+             data.txRef is string && data.txRef.size() >= 6 && data.txRef.size() <= 64 &&
+             data.type in ['SURVEY_SUBMISSION', 'CONTRIBUTION_CONSENT', 'UPI_CHECKOUT_INITIATED', 'WITHDRAWAL_REQUEST'] &&
+             data.category in ['SURVEYS', 'VOLUNTARY_INFO', 'MOBILE_DATA', 'PREMIUM', 'WITHDRAWAL'] &&
+             data.amountInr is number && data.amountInr >= 0 && data.amountInr <= 100000 &&
+             data.status in ['PENDING_VERIFICATION', 'CANCELLED', 'WITHDRAWAL_REQUESTED'] &&
+             data.payoutMethod in ['UPI', 'BANK', 'GATEWAY', 'NONE'] &&
+             data.note is string && data.note.size() <= 240 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConsentRecord(data, userId) {
+      return data.userId == userId &&
+             data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 100 &&
+             data.purpose is string && data.purpose.size() >= 2 && data.purpose.size() <= 200 &&
+             data.recipient is string && data.recipient.size() >= 2 && data.recipient.size() <= 120 &&
+             data.retentionDays is int && data.retentionDays >= 1 && data.retentionDays <= 3650 &&
+             data.consentGranted is bool &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchlistItem(data, userId) {
+      return data.userId == userId &&
+             data.coinId is string && data.coinId.size() >= 1 && data.coinId.size() <= 60 &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 20 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.entryPriceInr is number && data.entryPriceInr >= 0 && data.entryPriceInr <= 1000000000 &&
+             data.quantity is number && data.quantity >= 0 && data.quantity <= 10000000 &&
+             data.paperTrade is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'languageCode', 'uttaraKannadaDialect', 'maleVoice', 'wakePhraseEnabled', 'premiumStatus', 'ageConfirmed', 'guardianConsent', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'languageCode', 'uttaraKannadaDialect', 'maleVoice', 'wakePhraseEnabled', 'premiumStatus', 'themeAccent', 'ageConfirmed', 'guardianConsent', 'createdAt', 'updatedAt']) &&
+                       incoming().premiumStatus == 'FREE' &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'languageCode', 'uttaraKannadaDialect', 'maleVoice', 'wakePhraseEnabled', 'premiumStatus', 'themeAccent', 'ageConfirmed', 'guardianConsent', 'updatedAt']);
+      allow delete: if isOwner(userId);
+
+      match /conversations/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'role', 'text', 'languageCode', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'role', 'text', 'languageCode', 'commandAction', 'createdAt', 'updatedAt']) &&
+                         isValidChatMessage(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         isValidChatMessage(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['text', 'commandAction', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'timeLabel', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'timeLabel', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidReminder(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         isValidReminder(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'timeLabel', 'completed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(reminderId);
+      }
+
+      match /wallet_transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(txId) &&
+                         incoming().keys().hasAll(['userId', 'txRef', 'type', 'category', 'amountInr', 'status', 'payoutMethod', 'note', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'txRef', 'type', 'category', 'amountInr', 'status', 'payoutMethod', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidWalletTransaction(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(txId) &&
+                         isValidWalletTransaction(incoming(), userId) &&
+                         existing().status != 'CANCELLED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().txRef == existing().txRef &&
+                         incoming().type == existing().type &&
+                         incoming().category == existing().category &&
+                         incoming().amountInr == existing().amountInr &&
+                         incoming().payoutMethod == existing().payoutMethod &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().status == 'CANCELLED' &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /consents/{consentId} {
+        allow get: if isOwner(userId) && isValidId(consentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(consentId) &&
+                         incoming().keys().hasAll(['userId', 'topic', 'purpose', 'recipient', 'retentionDays', 'consentGranted', 'summary', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'topic', 'purpose', 'recipient', 'retentionDays', 'consentGranted', 'summary', 'createdAt', 'updatedAt']) &&
+                         isValidConsentRecord(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(consentId) &&
+                         isValidConsentRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['topic', 'purpose', 'recipient', 'retentionDays', 'consentGranted', 'summary', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(consentId);
+      }
+
+      match /watchlist/{symbolId} {
+        allow get: if isOwner(userId) && isValidId(symbolId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(symbolId) &&
+                         incoming().keys().hasAll(['userId', 'coinId', 'symbol', 'name', 'entryPriceInr', 'quantity', 'paperTrade', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'coinId', 'symbol', 'name', 'entryPriceInr', 'quantity', 'paperTrade', 'createdAt', 'updatedAt']) &&
+                         isValidWatchlistItem(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(symbolId) &&
+                         isValidWatchlistItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().coinId == existing().coinId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['entryPriceInr', 'quantity', 'paperTrade', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(symbolId);
+      }
+    }
+  }
+}

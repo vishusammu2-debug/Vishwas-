@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "NUETRON user profile, language preferences, voice settings, age/guardian compliance, and membership status",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "Optional verified email" },
+        "languageCode": { "type": "string", "description": "Selected Indian language code" },
+        "uttaraKannadaDialect": { "type": "boolean", "description": "Uttara Kannada dialect preference" },
+        "maleVoice": { "type": "boolean", "description": "Prefer male TTS voice" },
+        "wakePhraseEnabled": { "type": "boolean", "description": "Hands-free Hey NUETRON mode" },
+        "premiumStatus": { "type": "string", "enum": ["FREE", "PENDING_VERIFICATION"], "description": "Server-verified membership state" },
+        "themeAccent": { "type": "string", "enum": ["ELECTRIC_BLUE", "ICY_CYAN", "ROYAL_VIOLET"], "description": "Accent palette" },
+        "ageConfirmed": { "type": "boolean", "description": "Age eligibility confirmation" },
+        "guardianConsent": { "type": "boolean", "description": "Guardian consent where applicable" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "languageCode", "uttaraKannadaDialect", "maleVoice", "wakePhraseEnabled", "premiumStatus", "ageConfirmed", "guardianConsent", "createdAt", "updatedAt"]
+    },
+    "ChatMessageDoc": {
+      "title": "ChatMessageDoc",
+      "description": "NUETRON AI conversation message",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "commandAction": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "text", "languageCode", "createdAt", "updatedAt"]
+    },
+    "ReminderDoc": {
+      "title": "ReminderDoc",
+      "description": "User voice or manual reminder",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "timeLabel": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "timeLabel", "completed", "createdAt", "updatedAt"]
+    },
+    "WalletTransactionDoc": {
+      "title": "WalletTransactionDoc",
+      "description": "Idempotent wallet, reward submission, and UPI checkout audit entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "txRef": { "type": "string" },
+        "type": { "type": "string", "enum": ["SURVEY_SUBMISSION", "CONTRIBUTION_CONSENT", "UPI_CHECKOUT_INITIATED", "WITHDRAWAL_REQUEST"] },
+        "category": { "type": "string", "enum": ["SURVEYS", "VOLUNTARY_INFO", "MOBILE_DATA", "PREMIUM", "WITHDRAWAL"] },
+        "amountInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING_VERIFICATION", "CANCELLED", "WITHDRAWAL_REQUESTED"] },
+        "payoutMethod": { "type": "string", "enum": ["UPI", "BANK", "GATEWAY", "NONE"] },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "txRef", "type", "category", "amountInr", "status", "payoutMethod", "note", "createdAt", "updatedAt"]
+    },
+    "ConsentRecordDoc": {
+      "title": "ConsentRecordDoc",
+      "description": "Voluntary information contribution consent record with withdrawal and deletion support",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "topic": { "type": "string" },
+        "purpose": { "type": "string" },
+        "recipient": { "type": "string" },
+        "retentionDays": { "type": "integer" },
+        "consentGranted": { "type": "boolean" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "topic", "purpose", "recipient", "retentionDays", "consentGranted", "summary", "createdAt", "updatedAt"]
+    },
+    "WatchlistItemDoc": {
+      "title": "WatchlistItemDoc",
+      "description": "Educational trading watchlist and paper trade entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "coinId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "name": { "type": "string" },
+        "entryPriceInr": { "type": "number" },
+        "quantity": { "type": "number" },
+        "paperTrade": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "coinId", "symbol", "name", "entryPriceInr", "quantity", "paperTrade", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and settings"
+    },
+    "/users/{userId}/conversations/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageDoc" },
+      "description": "User's NUETRON AI conversation messages"
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderDoc" },
+      "description": "User's reminders created by voice or UI"
+    },
+    "/users/{userId}/wallet_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransactionDoc" },
+      "description": "User's transparent wallet and UPI audit log"
+    },
+    "/users/{userId}/consents/{consentId}": {
+      "schema": { "$ref": "#/entities/ConsentRecordDoc" },
+      "description": "User's voluntary information contribution consent records"
+    },
+    "/users/{userId}/watchlist/{symbolId}": {
+      "schema": { "$ref": "#/entities/WatchlistItemDoc" },
+      "description": "User's educational trading watchlist and paper positions"
+    }
+  }
+}

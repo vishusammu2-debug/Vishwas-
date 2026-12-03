@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">NUETRON</string>
+    <string name="nuetron_tagline">ROYAL NEURAL INTELLIGENCE</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="floating_core_channel_name">NUETRON Floating Core</string>
+    <string name="floating_core_notification_title">NUETRON Core Active</string>
+    <string name="floating_core_notification_body">Tap the floating N core to launch NUETRON Assistant.</string>
+    <string name="floating_core_stop">Stop Core</string>
+    <string name="cd_nuetron_logo">NUETRON Metallic N Logo</string>
+    <string name="cd_floating_core">NUETRON Floating Neural Core</string>
+</resources>

@@ -1,0 +1,91 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build & Verify NUETRON APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate Gradle & Build Debug APK
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew testDebugUnitTest assembleDebug --no-daemon
+          else
+            gradle testDebugUnitTest assembleDebug --no-daemon
+          fi
+
+      - name: Verify Debug APK Output
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ] || [ ! -f "$APK_PATH" ]; then
+            echo "Error: Debug APK was not generated!"
+            exit 1
+          fi
+          cp "$APK_PATH" NUETRON-debug.apk
+          ls -lh NUETRON-debug.apk
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NUETRON-debug-apk
+          path: NUETRON-debug.apk
+          if-no-files-found: error
+
+      - name: Build Signed Release APK (when secrets exist)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${STORE_PASSWORD:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+            export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
+            if [ -f "./gradlew" ]; then
+              ./gradlew assembleRelease --no-daemon
+            else
+              gradle assembleRelease --no-daemon
+            fi
+            REL_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+            if [ -f "$REL_APK" ]; then
+              cp "$REL_APK" NUETRON.apk
+            fi
+            rm -f my-upload-key.jks
+          else
+            echo "Release signing secrets not configured; skipping signed release APK build."
+          fi
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && hashFiles('NUETRON.apk') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            NUETRON.apk
+            NUETRON-debug.apk
